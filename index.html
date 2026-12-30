@@ -315,7 +315,7 @@
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <h1 class="text-xl font-bold text-slate-900">Data Konsumen & Riwayat Transaksi</h1>
-              <p id="data-scope-info" class="text-xs text-slate-500">Gunakan tombol <b>+ Transaksi</b>, <b>Histori</b>, atau <b>Cetak</b> untuk print laporan rapi.</p>
+              <p id="data-scope-info" class="text-xs text-slate-500">Gunakan tombol <b>+ Transaksi</b>, <b>Histori</b>, <b>Struk</b>, atau <b>Cetak</b> untuk print laporan rapi.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <input id="search-data" type="text" oninput="onSearchData()" placeholder="Cari nama / alamat / frame..."
@@ -375,7 +375,7 @@
                     <th class="px-4 py-3 font-semibold">Biaya</th>
                     <th class="px-4 py-3 font-semibold">Ukuran Baru</th>
                     <th class="px-4 py-3 font-semibold">Keterangan</th>
-                    <th id="th-aksi-transaksi" class="px-4 py-3 font-semibold text-right hidden">Aksi</th>
+                    <th id="th-aksi-transaksi" class="px-4 py-3 font-semibold text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="tbody-transaksi" class="divide-y divide-slate-100"></tbody>
@@ -632,6 +632,98 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL CETAK STRUK THERMAL (MULTI-ITEM + HITUNG KEMBALIAN) ==================== -->
+  <div id="modal-struk-thermal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-100 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Cetak Struk Thermal (Gabung Item)</h3>
+          <p class="text-xs text-slate-500">Pilih 1 atau lebih transaksi pada hari yang sama, lalu masukkan uang yang dibayarkan.</p>
+        </div>
+        <button onclick="closeStrukModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600">✕</button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Pembelian</label>
+            <input id="struk-tanggal-filter" type="date" onchange="renderStrukItemList()"
+              class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ukuran Kertas Thermal</label>
+            <select id="struk-ukuran-kertas"
+              class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+              <option value="58">58mm (Kecil)</option>
+              <option value="80">80mm (Lebar)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">
+            Atas Nama Pembeli di Struk
+            <span class="text-[11px] font-normal text-blue-600">(otomatis dari pilihan pertama)</span>
+          </label>
+          <input id="struk-nama-pembeli" type="text"
+            class="w-full px-3.5 py-2 bg-blue-50/60 border border-blue-200 rounded-xl text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-semibold text-slate-700">Daftar Transaksi pada Tanggal Ini:</p>
+            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
+              <input type="checkbox" id="struk-check-all" onchange="toggleSelectAllStruk(this.checked)" class="rounded text-blue-600" />
+              Pilih Semua
+            </label>
+          </div>
+          <div id="struk-items-container" class="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-56 overflow-y-auto bg-slate-50/40"></div>
+        </div>
+
+        <!-- Ringkasan Total, Input Uang Diterima & Kembalian -->
+        <div class="p-4 rounded-xl bg-slate-900 text-white space-y-3">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-slate-300">Item Dipilih: <b id="struk-selected-count">0</b> transaksi</p>
+            <div class="text-right">
+              <p class="text-[11px] text-slate-300">Total Struk</p>
+              <p id="struk-selected-total" class="text-xl font-bold">Rp 0</p>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-700 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+            <div>
+              <label for="struk-uang-diterima" class="block text-[11px] font-medium text-slate-300 mb-1">Uang Diterima (Rp)</label>
+              <input id="struk-uang-diterima" type="number" min="0" placeholder="Contoh: 500000"
+                oninput="updateStrukKembalian()"
+                class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-600 text-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <button type="button" onclick="setUangPas()" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-[10px] font-semibold">Uang Pas</button>
+                <button type="button" onclick="setNominalBayar(100000)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-semibold">100rb</button>
+                <button type="button" onclick="setNominalBayar(200000)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-semibold">200rb</button>
+                <button type="button" onclick="setNominalBayar(500000)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-semibold">500rb</button>
+                <button type="button" onclick="setNominalBayar(1000000)" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-semibold">1jt</button>
+              </div>
+            </div>
+
+            <div class="bg-slate-800/80 rounded-lg p-3 border border-slate-700 text-right">
+              <p id="struk-kembalian-label" class="text-[11px] text-slate-300">Kembalian</p>
+              <p id="struk-kembalian-nilai" class="text-xl font-bold text-slate-400 mt-0.5">Rp 0</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-100 flex justify-end gap-2 bg-slate-50">
+        <button type="button" onclick="closeStrukModal()"
+          class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-600 hover:bg-slate-50">Batal</button>
+        <button type="button" onclick="executePrintStrukThermal()"
+          class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold">
+          🖨️ Cetak Struk Sekarang
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycbz77Lo27GVnFYd1iagBGHt5Kr8tz8VMSdvTmrPHxMVghD-1rkHMCJJu7fHTx3H90RNe/exec";
     const IS_GAS_ENV = typeof google !== "undefined" && google.script && google.script.run;
@@ -744,6 +836,18 @@
       }
       const t = Date.parse(s);
       return isNaN(t) ? 0 : t;
+    }
+
+    function dmyToIso(dmy) {
+      if (!dmy) return formatTodayInput();
+      const s = String(dmy).trim();
+      if (s.includes("/")) {
+        const parts = s.split("/");
+        if (parts.length === 3) {
+          return `${parts[2]}-${parts[1].padStart(2, "0")}-${parts[0].padStart(2, "0")}`;
+        }
+      }
+      return s;
     }
 
     // ==================== FILTER HAK AKSES PER TOKO & URUTKAN TANGGAL TERBARU ====================
@@ -896,6 +1000,306 @@
       `);
       win.document.close();
       setTimeout(() => { win.focus(); }, 300);
+    }
+
+    // ==================== CETAK STRUK THERMAL (MULTI-ITEM + BAYAR & KEMBALIAN) ====================
+    let STRUK_SELECTED_ORDER = [];
+    let STRUK_CURRENT_TOTAL = 0;
+
+    function printStrukThermal(rowIndex) {
+      const t = TRANSAKSI_DATA.find(x => Number(x.rowIndex) === Number(rowIndex));
+      if (!t) {
+        showToast("Data transaksi tidak ditemukan.", "warning");
+        return;
+      }
+
+      STRUK_SELECTED_ORDER = [Number(t.rowIndex)];
+      document.getElementById("struk-tanggal-filter").value = dmyToIso(t.tanggal);
+      document.getElementById("struk-nama-pembeli").value = t.nama || "";
+      document.getElementById("struk-uang-diterima").value = "";
+      renderStrukItemList();
+      document.getElementById("modal-struk-thermal").classList.replace("hidden", "flex");
+    }
+
+    function closeStrukModal() {
+      document.getElementById("modal-struk-thermal").classList.replace("flex", "hidden");
+    }
+
+    function getStrukDayTransactions() {
+      const iso = document.getElementById("struk-tanggal-filter").value;
+      const targetDMY = toDDMMYYYY(iso);
+      return getVisibleTransaksi().filter(t => String(t.tanggal || "").trim() === targetDMY);
+    }
+
+    function renderStrukItemList() {
+      const list = getStrukDayTransactions();
+      const container = document.getElementById("struk-items-container");
+
+      if (!list.length) {
+        container.innerHTML = `<p class="p-6 text-center text-xs text-slate-400">Tidak ada transaksi pada tanggal ini.</p>`;
+        updateStrukSummary();
+        return;
+      }
+
+      container.innerHTML = list.map(t => {
+        const isChecked = STRUK_SELECTED_ORDER.includes(Number(t.rowIndex));
+        return `
+          <label class="flex items-start gap-3 p-3.5 hover:bg-blue-50/40 cursor-pointer transition ${isChecked ? "bg-blue-50/60" : "bg-white"}">
+            <input type="checkbox" value="${t.rowIndex}" ${isChecked ? "checked" : ""}
+              onchange="toggleStrukItem(${t.rowIndex}, this.checked)"
+              class="mt-1 rounded text-blue-600 focus:ring-blue-500" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(t.nama)}</p>
+                <p class="text-sm font-bold text-emerald-700 whitespace-nowrap">${formatRupiah(t.biaya)}</p>
+              </div>
+              <p class="text-xs text-slate-700 mt-0.5">${escapeHtml(t.frame || "-")}</p>
+              <p class="text-[11px] text-slate-500 mt-0.5 font-mono">
+                Ukuran: ${escapeHtml(t.ukuranBaru || "-")}${t.keterangan ? ` • Ket: ${escapeHtml(t.keterangan)}` : ""}
+              </p>
+            </div>
+          </label>`;
+      }).join("");
+
+      const checkAll = document.getElementById("struk-check-all");
+      if (checkAll) {
+        checkAll.checked = list.length > 0 && list.every(t => STRUK_SELECTED_ORDER.includes(Number(t.rowIndex)));
+      }
+      updateStrukSummary();
+    }
+
+    function toggleStrukItem(rowIndex, checked) {
+      const id = Number(rowIndex);
+      if (checked) {
+        if (!STRUK_SELECTED_ORDER.includes(id)) {
+          STRUK_SELECTED_ORDER.push(id);
+          if (STRUK_SELECTED_ORDER.length === 1) {
+            const first = TRANSAKSI_DATA.find(x => Number(x.rowIndex) === id);
+            if (first) document.getElementById("struk-nama-pembeli").value = first.nama || "";
+          }
+        }
+      } else {
+        STRUK_SELECTED_ORDER = STRUK_SELECTED_ORDER.filter(x => x !== id);
+      }
+      renderStrukItemList();
+    }
+
+    function toggleSelectAllStruk(checked) {
+      const list = getStrukDayTransactions();
+      if (checked) {
+        list.forEach(t => {
+          const id = Number(t.rowIndex);
+          if (!STRUK_SELECTED_ORDER.includes(id)) STRUK_SELECTED_ORDER.push(id);
+        });
+        if (!document.getElementById("struk-nama-pembeli").value.trim() && list[0]) {
+          document.getElementById("struk-nama-pembeli").value = list[0].nama || "";
+        }
+      } else {
+        const dayIds = new Set(list.map(t => Number(t.rowIndex)));
+        STRUK_SELECTED_ORDER = STRUK_SELECTED_ORDER.filter(id => !dayIds.has(id));
+      }
+      renderStrukItemList();
+    }
+
+    function updateStrukSummary() {
+      const dayIds = new Set(getStrukDayTransactions().map(t => Number(t.rowIndex)));
+      const selectedItems = STRUK_SELECTED_ORDER
+        .filter(id => dayIds.has(id))
+        .map(id => TRANSAKSI_DATA.find(x => Number(x.rowIndex) === id))
+        .filter(Boolean);
+
+      STRUK_CURRENT_TOTAL = selectedItems.reduce((sum, item) => sum + (Number(item.biaya) || 0), 0);
+      document.getElementById("struk-selected-count").textContent = selectedItems.length;
+      document.getElementById("struk-selected-total").textContent = formatRupiah(STRUK_CURRENT_TOTAL);
+      updateStrukKembalian();
+    }
+
+    function setUangPas() {
+      document.getElementById("struk-uang-diterima").value = STRUK_CURRENT_TOTAL || 0;
+      updateStrukKembalian();
+    }
+
+    function setNominalBayar(nominal) {
+      document.getElementById("struk-uang-diterima").value = nominal;
+      updateStrukKembalian();
+    }
+
+    function updateStrukKembalian() {
+      const raw = document.getElementById("struk-uang-diterima").value;
+      const bayar = Number(raw) || 0;
+      const labelEl = document.getElementById("struk-kembalian-label");
+      const nilaiEl = document.getElementById("struk-kembalian-nilai");
+
+      if (raw === "" || bayar === 0) {
+        labelEl.textContent = "Kembalian";
+        nilaiEl.textContent = "Rp 0";
+        nilaiEl.className = "text-xl font-bold text-slate-400 mt-0.5";
+        return;
+      }
+
+      const selisih = bayar - STRUK_CURRENT_TOTAL;
+      if (selisih >= 0) {
+        labelEl.textContent = "Kembalian";
+        nilaiEl.textContent = formatRupiah(selisih);
+        nilaiEl.className = "text-xl font-bold text-emerald-400 mt-0.5";
+      } else {
+        labelEl.textContent = "Kurang Bayar";
+        nilaiEl.textContent = formatRupiah(Math.abs(selisih));
+        nilaiEl.className = "text-xl font-bold text-rose-400 mt-0.5";
+      }
+    }
+
+    function executePrintStrukThermal() {
+      const dayIds = new Set(getStrukDayTransactions().map(t => Number(t.rowIndex)));
+      const items = STRUK_SELECTED_ORDER
+        .filter(id => dayIds.has(id))
+        .map(id => TRANSAKSI_DATA.find(x => Number(x.rowIndex) === id))
+        .filter(Boolean);
+
+      if (!items.length) {
+        showToast("Pilih minimal 1 transaksi untuk dicetak.", "warning");
+        return;
+      }
+
+      const total = items.reduce((sum, item) => sum + (Number(item.biaya) || 0), 0);
+      const rawBayar = document.getElementById("struk-uang-diterima").value;
+      const hasBayar = rawBayar !== "" && Number(rawBayar) > 0;
+      const bayar = Number(rawBayar) || 0;
+      const kembalian = bayar - total;
+
+      if (hasBayar && kembalian < 0) {
+        if (!confirm(`Uang diterima kurang ${formatRupiah(Math.abs(kembalian))}. Tetap cetak struk?`)) return;
+      }
+
+      const firstItem = items[0];
+      const namaPembeli = document.getElementById("struk-nama-pembeli").value.trim() || firstItem.nama;
+      const tanggalStruk = toDDMMYYYY(document.getElementById("struk-tanggal-filter").value);
+      const paperSize = document.getElementById("struk-ukuran-kertas").value === "80" ? "80" : "58";
+      const bodyWidth = paperSize === "80" ? "72mm" : "54mm";
+
+      const konsumen = KONSUMEN_DATA.find(
+        k => String(k.nama || "").trim().toLowerCase() === String(firstItem.nama || "").trim().toLowerCase()
+      ) || {};
+      const cabang = konsumen.toko || getSession().toko || "OPTIK BUDIMULYA";
+      const waktuCetak = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+
+      const itemsHtml = items.map((t, idx) => {
+        const kItem = KONSUMEN_DATA.find(
+          k => String(k.nama || "").trim().toLowerCase() === String(t.nama || "").trim().toLowerCase()
+        ) || {};
+        const ukuran = t.ukuranBaru || kItem.ukuran || "-";
+        return `
+          <div style="margin-bottom:6px;">
+            <div class="bold">${idx + 1}. ${escapeHtml(t.frame || "-")}</div>
+            <div class="row sub">
+              <span>Ukr: ${escapeHtml(ukuran)}</span>
+              <span class="val bold">${formatRupiah(t.biaya)}</span>
+            </div>
+            ${t.keterangan ? `<div class="sub">Ket: ${escapeHtml(t.keterangan)}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      const bayarHtml = hasBayar ? `
+        <div class="row">
+          <span>BAYAR</span>
+          <span class="val">${formatRupiah(bayar)}</span>
+        </div>
+        <div class="row bold">
+          <span>${kembalian >= 0 ? "KEMBALI" : "KURANG"}</span>
+          <span class="val">${formatRupiah(Math.abs(kembalian))}</span>
+        </div>
+      ` : "";
+
+      const win = window.open("", "_blank", `width=${paperSize === "80" ? 420 : 340},height=650`);
+      if (!win) {
+        alert("Popup cetak diblokir browser. Izinkan pop-up untuk situs ini.");
+        return;
+      }
+
+      win.document.write(`
+        <!DOCTYPE html>
+        <html lang="id">
+        <head>
+          <meta charset="UTF-8" />
+          <title>Struk - ${escapeHtml(namaPembeli)}</title>
+          <style>
+            @page { size: ${paperSize}mm auto; margin: 2mm; }
+            * { box-sizing: border-box; }
+            body {
+              font-family: "Courier New", Courier, monospace;
+              width: ${bodyWidth};
+              margin: 0 auto;
+              padding: 4px 0;
+              color: #000;
+              font-size: 11px;
+              line-height: 1.4;
+            }
+            .center { text-align: center; }
+            .bold { font-weight: bold; }
+            .title { font-size: 13px; font-weight: bold; margin: 0; }
+            .sub { font-size: 10px; margin: 1px 0; }
+            .line { border-top: 1px dashed #000; margin: 6px 0; }
+            .row { display: flex; justify-content: space-between; gap: 6px; margin: 2px 0; }
+            .label { flex-shrink: 0; }
+            .val { text-align: right; word-break: break-word; }
+            .total { font-size: 13px; font-weight: bold; }
+            .no-print { text-align: center; margin-bottom: 10px; }
+            .btn {
+              background: #0f172a; color: #fff; border: none;
+              padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 12px;
+            }
+            @media print { .no-print { display: none; } }
+          </style>
+        </head>
+        <body>
+          <div class="no-print">
+            <button class="btn" onclick="window.print()">🖨️ Cetak Struk (${paperSize}mm)</button>
+          </div>
+
+          <div class="center">
+            <p class="title">OPTIK BUDIMULYA</p>
+            <p class="sub">${escapeHtml(cabang)}</p>
+          </div>
+
+          <div class="line"></div>
+
+          <div class="row">
+            <span class="label">Tanggal</span>
+            <span class="val">${escapeHtml(tanggalStruk)} ${waktuCetak}</span>
+          </div>
+          <div class="row">
+            <span class="label">Pembeli</span>
+            <span class="val bold">${escapeHtml(namaPembeli)}</span>
+          </div>
+          <div class="row">
+            <span class="label">Jml Item</span>
+            <span class="val">${items.length} item</span>
+          </div>
+
+          <div class="line"></div>
+
+          ${itemsHtml}
+
+          <div class="line"></div>
+
+          <div class="row total">
+            <span>TOTAL</span>
+            <span>${formatRupiah(total)}</span>
+          </div>
+          ${bayarHtml}
+
+          <div class="line"></div>
+
+          <div class="center sub">
+            <p style="margin:2px 0;">Terima kasih atas kunjungan Anda</p>
+            <p style="margin:2px 0;">Semoga nyaman dengan kacamata barunya</p>
+          </div>
+        </body>
+        </html>
+      `);
+      win.document.close();
+      setTimeout(() => { win.focus(); win.print(); }, 350);
     }
 
     // ==================== MODAL FILTER CETAK ====================
@@ -1516,8 +1920,8 @@
       const admin = isAdmin();
       const myToko = getSession().toko || "";
       document.getElementById("data-scope-info").innerHTML = admin
-        ? `Menampilkan data <b>seluruh cabang</b>. Gunakan tombol <b>+ Transaksi</b>, <b>Histori</b>, atau <b>Cetak</b>.`
-        : `Menampilkan data khusus cabang <b>${escapeHtml(myToko)}</b>. Gunakan tombol <b>+ Transaksi</b>, <b>Histori</b>, atau <b>Cetak</b>.`;
+        ? `Menampilkan data <b>seluruh cabang</b>. Gunakan tombol <b>+ Transaksi</b>, <b>Histori</b>, <b>Struk</b>, atau <b>Cetak</b>.`
+        : `Menampilkan data khusus cabang <b>${escapeHtml(myToko)}</b>. Gunakan tombol <b>+ Transaksi</b>, <b>Histori</b>, <b>Struk</b>, atau <b>Cetak</b>.`;
 
       const q = (document.getElementById("search-data").value || "").toLowerCase();
       const filteredK = getVisibleKonsumen().filter(k =>
@@ -1529,7 +1933,6 @@
 
       document.getElementById("count-konsumen").textContent = filteredK.length;
       document.getElementById("count-transaksi").textContent = filteredT.length;
-      document.getElementById("th-aksi-transaksi").classList.toggle("hidden", !admin);
 
       const pageK = paginateArray("konsumen", filteredK);
       const pageT = paginateArray("transaksi", filteredT);
@@ -1572,9 +1975,13 @@
           <td class="px-4 py-3 whitespace-nowrap font-semibold text-emerald-700">${formatRupiah(t.biaya)}</td>
           <td class="px-4 py-3 font-mono text-xs text-blue-700">${t.ukuranBaru || "-"}</td>
           <td class="px-4 py-3 text-xs text-slate-600">${t.keterangan || "-"}</td>
-          ${admin ? `
           <td class="px-4 py-3 text-right whitespace-nowrap">
             <div class="inline-flex items-center gap-1.5">
+              <button onclick="printStrukThermal(${t.rowIndex})"
+                class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-white hover:bg-slate-900 text-xs font-semibold">
+                Struk
+              </button>
+              ${admin ? `
               <button onclick="openEditTransaksiModal(${t.rowIndex})"
                 class="px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold">
                 Edit
@@ -1582,10 +1989,10 @@
               <button onclick="deleteTransaksiHandler(${t.rowIndex}, '${escapeAttr(t.nama)}')"
                 class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold">
                 Hapus
-              </button>
+              </button>` : ""}
             </div>
-          </td>` : ""}
-        </tr>`).join("") || `<tr><td colspan="${admin ? 7 : 6}" class="px-4 py-8 text-center text-slate-400">Belum ada data transaksi.</td></tr>`;
+          </td>
+        </tr>`).join("") || `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada data transaksi.</td></tr>`;
 
       renderPaginationControls("konsumen", filteredK.length);
       renderPaginationControls("transaksi", filteredT.length);
